@@ -1,0 +1,13 @@
+opencv-python
+tensorflow
+numpy
+pygame
+matplotlib
+scikit-learn
+joblib
+mediapipe
+streamlit
+pandas
+pyserial
+firebase-admin
+protobuf==3.20.3

@@ -1,0 +1,95 @@
+/* assets/style.css */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap');
+
+:root {
+    --glass-bg: rgba(255, 255, 255, 0.05);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --accent-blue: #00d2ff;
+    --accent-red: #ff4b2b;
+    --accent-green: #00ff87;
+    --text-main: #ffffff;
+}
+
+.stApp {
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    color: var(--text-main);
+    font-family: 'Outfit', sans-serif;
+}
+
+/* Glassmorphism containers */
+.stMetric,
+.stAlert,
+.stSelectbox,
+.stSlider {
+    background: var(--glass-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--glass-border);
+    border-radius: 15px;
+    padding: 1rem;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+}
+
+.stMetric {
+    transition: transform 0.3s ease;
+}
+
+.stMetric:hover {
+    transform: translateY(-5px);
+    border-color: var(--accent-blue);
+}
+
+/* Customizing Headers */
+h1,
+h2,
+h3 {
+    background: linear-gradient(to right, #00d2ff, #3a7bd5);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 600;
+}
+
+/* Button Styling */
+.stButton>button {
+    background: linear-gradient(45deg, #00d2ff, #3a7bd5);
+    color: white;
+    border: none;
+    border-radius: 25px;
+    padding: 0.5rem 2rem;
+    font-weight: bold;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.stButton>button:hover {
+    box-shadow: 0 0 20px rgba(0, 210, 255, 0.5);
+    transform: scale(1.05);
+}
+
+/* Sidebar Customization */
+[data-testid="stSidebar"] {
+    background-color: rgba(255, 255, 255, 0.02);
+    backdrop-filter: blur(15px);
+    border-right: 1px solid var(--glass-border);
+}
+
+/* Alert Styling */
+.stAlert {
+    border-left: 5px solid var(--accent-red);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--accent-blue);
+    border-radius: 4px;
+}

@@ -1,0 +1,25 @@
+# Python temporary files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Firebase & Secrets
+serviceAccountKey.json
+secrets.toml
+
+# Large Assets & Models
+models/*.h5
+alarm.wav
+snapshots/
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# Streamlit
+.streamlit/
