@@ -11,7 +11,7 @@ def generate_alarm(filename="alarm.wav", duration=1.0, frequency=440.0, sample_r
             value = int(32767.0 * math.sin(2.0 * math.pi * frequency * i / sample_rate))
             data = struct.pack('<h', value)
             wav_file.writeframesraw(data)
-    print(f"Generated {filename}")
+    print(f"Generated original beep alarm: {filename}")
 
 if __name__ == "__main__":
     generate_alarm()

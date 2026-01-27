@@ -3,9 +3,9 @@ from tensorflow.keras.models import Model, Sequential
 from sklearn import svm
 import joblib
 
-def create_cnn_model():
+def create_cnn_model(input_shape=(24, 24, 1), fc_neurons=256):
     """CNN for feature extraction and classification."""
-    inputs = Input(shape=(24, 24, 1))
+    inputs = Input(shape=input_shape)
     x = Conv2D(32, (3, 3), activation='relu')(inputs)
     x = MaxPooling2D(pool_size=(2, 2))(x)
     
@@ -16,16 +16,15 @@ def create_cnn_model():
     x = MaxPooling2D(pool_size=(2, 2))(x)
     
     x = Flatten()(x)
-    # This dense layer will serve as the feature vector for SVM or LSTM
-    feature_layer = Dense(128, activation='relu', name='feature_layer')(x)
+    # Specified in research: 256 neurons in the FC layer
+    feature_layer = Dense(fc_neurons, activation='relu', name='feature_layer')(x)
     dropout = Dropout(0.5)(feature_layer)
     outputs = Dense(1, activation='sigmoid')(dropout)
     
     model = Model(inputs=inputs, outputs=outputs)
-    model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
     return model
 
-def create_hybrid_model(sequence_length=10):
+def create_hybrid_model(sequence_length=16, fc_neurons=256):
     """CNN + LSTM hybrid model for temporal drowsiness behavior."""
     # Define CNN feature extractor
     cnn = Sequential([
@@ -34,7 +33,7 @@ def create_hybrid_model(sequence_length=10):
         Conv2D(64, (3, 3), activation='relu'),
         MaxPooling2D(pool_size=(2, 2)),
         Flatten(),
-        Dense(64, activation='relu')
+        Dense(fc_neurons, activation='relu')
     ])
 
     # Wrap CNN in TimeDistributed to process sequences
@@ -46,7 +45,6 @@ def create_hybrid_model(sequence_length=10):
         Dense(1, activation='sigmoid')
     ])
 
-    model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
     return model
 
 def create_svm_model():

@@ -55,20 +55,19 @@ class SmartCityEdgeSystem:
         for data in vehicle_data:
             v = Vehicle(data['id'], data['x'], data['y'])
             v.fatigue_level = data.get('fatigue', 0.1)
-            # Simulate trajectory for sway detection (history)
+            
             v.trajectory = data.get('trajectory', [np.array([data['x'], data['y']])])
             self.vehicles.append(v)
 
         for v in self.vehicles:
-            # 1. Selection: Find nearest LEN
+            
             distances = [np.linalg.norm(v.coords - node.coords) for node in self.lens if node.type == "LEN-CCTV"]
             nearest_idx = np.argmin(distances)
             target_len = self.lens[nearest_idx]
             
-            # 2. LEN Detection Logic
-            # Sway Detection (Lateral variation in trajectory)
+           
             if len(v.trajectory) > 2:
-                # Calculate lateral variance (simplified)
+                
                 lateral_shifts = [np.linalg.norm(v.trajectory[i] - v.trajectory[i-1]) for i in range(1, len(v.trajectory))]
                 v.sway_magnitude = np.mean(lateral_shifts)
             
@@ -77,7 +76,7 @@ class SmartCityEdgeSystem:
             
             if is_swaying or is_fatigued:
                 v.status = "DROWSY"
-                # LEN creates a report
+               
                 report = {
                     "vehicle": v.id,
                     "location": v.coords.tolist(),
@@ -88,13 +87,13 @@ class SmartCityEdgeSystem:
                 target_len.status = "REPORTING"
                 target_len.reports.append(report)
                 
-                # 3. LEN -> MEN Reporting
+                
                 self.men.reports.append({
                     "from": target_len.id,
                     "payload": report
                 })
                 
-                # 4. MEN -> Police Alert
+              
                 self.alerts.append({
                     "type": "DROWSINESS_ALERT",
                     "men": self.men.id,
@@ -114,7 +113,7 @@ class SmartCityEdgeSystem:
 
 if __name__ == "__main__":
     system = SmartCityEdgeSystem()
-    # Mock some movement
+    
     mock_vehicles = [
         {"id": "Car_1", "x": 15, "y": 75, "fatigue": 0.8, "trajectory": [np.array([10,70]), np.array([15,75])]},
         {"id": "Car_2", "x": 50, "y": 10, "fatigue": 0.2, "trajectory": [np.array([50,5]), np.array([50,10])]}

@@ -26,9 +26,9 @@ class HardwareInterface:
             except Exception as e:
                 print(f"Error writing to serial: {e}")
         else:
-            # Simulation mode
+            
             if status:
-                # print("[HARDWARE SIMULATION] ALARM TRIGGERED!")
+                
                 pass
             else:
                 pass
@@ -38,7 +38,7 @@ class HardwareInterface:
             self.ser.close()
 
 if __name__ == "__main__":
-    # Test simulation
+    
     hi = HardwareInterface()
     hi.trigger_alarm(True)
     time.sleep(1)

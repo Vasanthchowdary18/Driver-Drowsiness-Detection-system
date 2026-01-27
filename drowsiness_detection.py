@@ -7,7 +7,7 @@ import mediapipe as mp
 from tensorflow.keras.models import load_model
 from model import create_hybrid_model
 
-# Initialize pygame for sound
+
 pygame.mixer.init()
 try:
     alarm = pygame.mixer.Sound('alarm.wav')
@@ -15,7 +15,7 @@ except:
     print("Alarm sound not found. Please run generate_sound.py first.")
     alarm = None
 
-# MediaPipe Setup
+
 mp_face_mesh = mp.solutions.face_mesh
 face_mesh = mp_face_mesh.FaceMesh(
     max_num_faces=1,
@@ -25,7 +25,7 @@ face_mesh = mp_face_mesh.FaceMesh(
 )
 
 # Model Setup
-SEQUENCE_LENGTH = 10
+SEQUENCE_LENGTH = 16
 frame_window = []
 model = None
 using_trained_model = False
@@ -70,22 +70,22 @@ def get_head_pose(landmarks, img_w, img_h):
     """Get head orientation to detect nodding or distraction."""
     # 3D model points.
     model_points = np.array([
-        (0.0, 0.0, 0.0),             # Nose tip
-        (0.0, -330.0, -65.0),        # Chin
-        (-225.0, 170.0, -135.0),     # Left eye left corner
-        (225.0, 170.0, -135.0),      # Right eye right corner
-        (-150.0, -150.0, -125.0),    # Left Mouth corner
-        (150.0, -150.0, -125.0)      # Right mouth corner
+        (0.0, 0.0, 0.0),             
+        (0.0, -330.0, -65.0),        
+        (-225.0, 170.0, -135.0),     
+        (225.0, 170.0, -135.0),      
+        (-150.0, -150.0, -125.0),    
+        (150.0, -150.0, -125.0)      
     ])
 
     # 2D image points.
     image_points = np.array([
-        (landmarks[1].x * img_w, landmarks[1].y * img_h),     # Nose tip
-        (landmarks[152].x * img_w, landmarks[152].y * img_h), # Chin
-        (landmarks[33].x * img_w, landmarks[33].y * img_h),   # Left eye left corner
-        (landmarks[263].x * img_w, landmarks[263].y * img_h), # Right eye right corner
-        (landmarks[61].x * img_w, landmarks[61].y * img_h),   # Left Mouth corner
-        (landmarks[291].x * img_w, landmarks[291].y * img_h)  # Right mouth corner
+        (landmarks[1].x * img_w, landmarks[1].y * img_h), 
+        (landmarks[152].x * img_w, landmarks[152].y * img_h),
+        (landmarks[33].x * img_w, landmarks[33].y * img_h),   
+        (landmarks[263].x * img_w, landmarks[263].y * img_h), 
+        (landmarks[61].x * img_w, landmarks[61].y * img_h),   
+        (landmarks[291].x * img_w, landmarks[291].y * img_h) 
     ], dtype="double")
 
     # Camera internals
@@ -97,15 +97,15 @@ def get_head_pose(landmarks, img_w, img_h):
          [0, 0, 1]], dtype = "double"
     )
 
-    dist_coeffs = np.zeros((4,1)) # Assuming no lens distortion
+    dist_coeffs = np.zeros((4,1)) 
     (success, rotation_vector, translation_vector) = cv2.solvePnP(model_points, image_points, camera_matrix, dist_coeffs, flags=cv2.SOLVEPNP_ITERATIVE)
 
-    # Convert rotation vector to rotation matrix
+
     rmat, _ = cv2.Rodrigues(rotation_vector)
     _, _, _, _, _, _, angles = cv2.decomposeProjectionMatrix(np.hstack((rmat, translation_vector)))
     
-    pitch = angles[0] # Nodding
-    yaw = angles[1]   # Looking left/right
+    pitch = angles[0] 
+    yaw = angles[1] 
     
     return pitch.item(), yaw.item()
 
