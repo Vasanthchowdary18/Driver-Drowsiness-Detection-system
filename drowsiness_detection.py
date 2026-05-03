@@ -1,19 +1,8 @@
 import cv2
 import os
 import numpy as np
-import time
-import pygame
 import mediapipe as mp
-from tensorflow.keras.models import load_model
 from model import create_hybrid_model
-
-
-pygame.mixer.init()
-try:
-    alarm = pygame.mixer.Sound('alarm.wav')
-except:
-    print("Alarm sound not found. Please run generate_sound.py first.")
-    alarm = None
 
 
 mp_face_mesh = mp.solutions.face_mesh
@@ -26,12 +15,12 @@ face_mesh = mp_face_mesh.FaceMesh(
 
 # Model Setup
 SEQUENCE_LENGTH = 16
-frame_window = []
 model = None
 using_trained_model = False
 
 try:
     model = create_hybrid_model(sequence_length=SEQUENCE_LENGTH)
+    model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
     if os.path.exists('models/hybrid_model.h5'):
         model.load_weights('models/hybrid_model.h5')
         using_trained_model = True
@@ -107,7 +96,5 @@ def get_head_pose(landmarks, img_w, img_h):
     pitch = angles[0] 
     yaw = angles[1] 
     
-    return pitch.item(), yaw.item()
-
     return pitch.item(), yaw.item()
 

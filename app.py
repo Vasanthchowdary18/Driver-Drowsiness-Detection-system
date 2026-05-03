@@ -8,12 +8,18 @@ import pandas as pd
 import random
 from datetime import datetime
 import matplotlib.pyplot as plt
+import generate_sound
 
 # Local Imports
 from drowsiness_detection import calculate_ear, calculate_mar, mp_face_mesh, get_head_pose
 from model import create_hybrid_model
 from hardware_interface import HardwareInterface
 from firebase_manager import FirebaseManager
+
+# Alert threshold constants
+SCORE_CRITICAL = 40
+SCORE_MODERATE = 25
+SCORE_MILD = 10
 
 # App Config
 st.set_page_config(page_title="Driver Dashboard 2026", layout="wide", initial_sidebar_state="expanded")
@@ -31,9 +37,11 @@ else:
 # Initialize Session States
 if 'alarm_sound' not in st.session_state:
     try:
+        if not os.path.exists('alarm.wav'):
+            generate_sound.generate_alarm()
         pygame.mixer.init()
         st.session_state.alarm_sound = pygame.mixer.Sound('alarm.wav')
-    except:
+    except Exception:
         st.session_state.alarm_sound = None
 
 if 'firebase' not in st.session_state:
@@ -43,6 +51,14 @@ if 'score' not in st.session_state:
     st.session_state.score = 0
 if 'yawn_count' not in st.session_state:
     st.session_state.yawn_count = 0
+if 'running' not in st.session_state:
+    st.session_state.running = False
+if 'cap' not in st.session_state:
+    st.session_state.cap = None
+if 'face_mesh' not in st.session_state:
+    st.session_state.face_mesh = None
+if 'last_sync' not in st.session_state:
+    st.session_state.last_sync = 0
 
 # Header Section
 st.markdown("<h1>🚗 Driver Intelligence Dashboard <span style='font-size: 0.5em; color: gray;'>v2026.1</span></h1>", unsafe_allow_html=True)
@@ -85,12 +101,12 @@ if 'hardware' not in st.session_state:
 
 if page == "Live Monitor":
     col_main, col_stats = st.columns([3, 1])
-    
+
     with col_main:
         st.subheader("Neural Vision Feed")
         stream_placeholder = st.empty()
         status_placeholder = st.empty()
-        
+
     with col_stats:
         st.write("### Telemetry")
         m_score = st.empty()
@@ -104,33 +120,56 @@ if page == "Live Monitor":
             st.info("☁️ Firebase: Local Mode")
 
     if not demo_mode:
-        # Real-time processing
-        cap = cv2.VideoCapture(0)
-        face_mesh = mp_face_mesh.FaceMesh(refine_landmarks=True)
-        stop_btn = st.button("🛑 Terminate System", key="stop")
-        
-        last_sync = 0
-        while not stop_btn:
-            ret, frame = cap.read()
-            if not ret: break
-            
+        # Start / Stop controls
+        col_start, col_stop = st.columns(2)
+        with col_start:
+            if st.button("▶️ Start System", key="start", disabled=st.session_state.running):
+                cap = cv2.VideoCapture(0)
+                if not cap.isOpened():
+                    st.error("Camera not found. Please check your camera connection.")
+                    st.stop()
+                st.session_state.cap = cap
+                st.session_state.face_mesh = mp_face_mesh.FaceMesh(refine_landmarks=True)
+                st.session_state.running = True
+                st.rerun()
+
+        with col_stop:
+            if st.button("🛑 Terminate System", key="stop", disabled=not st.session_state.running):
+                if st.session_state.cap:
+                    st.session_state.cap.release()
+                    st.session_state.cap = None
+                if st.session_state.face_mesh:
+                    st.session_state.face_mesh.close()
+                    st.session_state.face_mesh = None
+                st.session_state.running = False
+                st.rerun()
+
+        # Single-frame processing — reruns itself while running
+        if st.session_state.running and st.session_state.cap:
+            ret, frame = st.session_state.cap.read()
+            if not ret:
+                st.session_state.cap.release()
+                st.session_state.cap = None
+                st.session_state.running = False
+                st.rerun()
+
             frame = cv2.flip(frame, 1)
             h_img, w_img = frame.shape[:2]
             rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            results = face_mesh.process(rgb_frame)
-            
+            results = st.session_state.face_mesh.process(rgb_frame)
+
             alert_level = "NORMAL"
             avg_ear, mar, pitch = 0.3, 0.1, 0.0
             triggered = False
-            
+
             if results.multi_face_landmarks:
                 for face_landmarks in results.multi_face_landmarks:
                     landmarks = face_landmarks.landmark
-                    avg_ear = (calculate_ear([33, 160, 158, 133, 153, 144], landmarks) + 
+                    avg_ear = (calculate_ear([33, 160, 158, 133, 153, 144], landmarks) +
                                calculate_ear([362, 385, 387, 263, 373, 380], landmarks)) / 2.0
                     mar = calculate_mar([61, 13, 291, 14], landmarks)
                     pitch, yaw = get_head_pose(landmarks, w_img, h_img)
-                    
+
                     # Score Logic
                     trigger_text = ""
                     if avg_ear < ear_thr:
@@ -145,56 +184,55 @@ if page == "Live Monitor":
                         st.session_state.score += 1
                         trigger_text = "YAWNING"
                         triggered = True
-                    
+
                     # Visual Feedback on Frame
                     if trigger_text:
                         cv2.putText(frame, f"TRIGGER: {trigger_text}", (30, 50), cv2.FONT_HERSHEY_DUPLEX, 1, (0, 0, 255), 2)
-                    
+
                     if mar > yawn_thr:
                         cv2.putText(frame, "!!! YAWNING !!!", (30, 100), cv2.FONT_HERSHEY_DUPLEX, 1.2, (0, 255, 255), 3)
-            
+
             # Global Score Recovery (if no triggers active)
             if not triggered:
                 st.session_state.score -= 2
-            
+
             # Safety Caps
             if st.session_state.score < 0: st.session_state.score = 0
             if st.session_state.score > 100: st.session_state.score = 100
-            
-            # Alert Levels (Tuned for 2026 Stability)
-            if st.session_state.score > 40: alert_level = "CRITICAL"
-            elif st.session_state.score > 25: alert_level = "MODERATE"
-            elif st.session_state.score > 10: alert_level = "MILD"
-            
+
+            # Alert Levels
+            if st.session_state.score > SCORE_CRITICAL: alert_level = "CRITICAL"
+            elif st.session_state.score > SCORE_MODERATE: alert_level = "MODERATE"
+            elif st.session_state.score > SCORE_MILD: alert_level = "MILD"
+
             # Hardware & Sound Trigger
             if alert_level in ["MODERATE", "CRITICAL"]:
                 st.session_state.hardware.trigger_alarm(True)
                 if not mute_alarm and st.session_state.alarm_sound and not pygame.mixer.get_busy():
                     st.session_state.alarm_sound.play()
-                
+
                 # Throttled Firebase Sync (Every 10 seconds)
-                if time.time() - last_sync > 10:
+                if time.time() - st.session_state.last_sync > 10:
                     st.session_state.firebase.log_event(avg_ear, mar, st.session_state.score, alert_level)
-                    last_sync = time.time()
+                    st.session_state.last_sync = time.time()
             else:
                 st.session_state.hardware.trigger_alarm(False)
-            
-            # Update Feed (Stability Wrap)
+
+            # Update Feed
             try:
-                stream_placeholder.image(frame, channels="BGR", width="stretch")
+                stream_placeholder.image(frame, channels="BGR", use_container_width=True)
             except Exception as e:
-                # Silently catch MediaFileStorageError to prevent dashboard crash
-                pass 
+                print(f"[stream] {e}")
 
             # Update Metric Placeholders
             m_score.metric("Fatigue Score", st.session_state.score, delta="Increasing" if st.session_state.score > 10 else "Stable")
             m_ear.metric("Eyes (EAR)", f"{avg_ear:.2f}")
             m_mar.metric("Mouth (MAR)", f"{mar:.2f}")
             m_pitch.metric("Head Pitch", f"{pitch:.1f}°")
-            
+
             time.sleep(0.01)
-            
-        cap.release()
+            st.rerun()
+
     else:
         # Simulation Logic
         st.info(f"System Running in Simulation Mode: {scenario}")
@@ -212,7 +250,7 @@ if page == "Live Monitor":
             alert_level = "NORMAL"
 
         try:
-            stream_placeholder.image(img_path, width="stretch")
+            stream_placeholder.image(img_path, use_container_width=True)
         except Exception:
             pass
 
@@ -221,7 +259,7 @@ if page == "Live Monitor":
         m_ear.metric("Eyes (EAR)", f"{avg_ear:.2f}")
         m_mar.metric("Mouth (MAR)", f"{mar:.2f}")
         m_pitch.metric("Head Pitch", f"{pitch:.1f}°")
-        
+
         if alert_level == "CRITICAL":
             if st.session_state.alarm_sound and not pygame.mixer.get_busy():
                 st.session_state.alarm_sound.play()
@@ -237,7 +275,7 @@ elif page == "Analytics":
     }
     df = pd.DataFrame(data)
     st.line_chart(df.set_index('Time'))
-    
+
     col1, col2 = st.columns(2)
     with col1:
         st.write("### Alert Distribution")
