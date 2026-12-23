@@ -7,6 +7,8 @@ import pygame
 import pandas as pd
 import random
 from datetime import datetime
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 # Local Imports
@@ -272,6 +274,7 @@ elif page == "Analytics":
         ax.pie(sizes, labels=labels, autopct='%1.1f%%', colors=['#00ff87', '#00d2ff', '#ffb900', '#ff4b2b'])
         ax.set_facecolor('none')
         st.pyplot(fig)
+        plt.close(fig)
 
 elif page == "Smart City Sim":
     st.subheader("🏙️ Smart City V2I Edge Network")
@@ -337,6 +340,7 @@ elif page == "Smart City Sim":
         for spine in ax.spines.values():
             spine.set_color('#444')
         st.pyplot(fig)
+        plt.close(fig)
 
     st.write("#### Alerts Escalated to Police Office")
     if result["alerts"]:
