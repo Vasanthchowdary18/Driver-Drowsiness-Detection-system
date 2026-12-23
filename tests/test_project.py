@@ -4,6 +4,8 @@ import wave
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 import numpy as np
+import cv2
+from evaluate_eyes import evaluate
 from generate_sound import generate_alarm
 from firebase_manager import FirebaseManager
 from hardware_interface import HardwareInterface
@@ -71,3 +73,16 @@ class ProjectTests(unittest.TestCase):
                 self.assertEqual(alarm.getnframes(), 800)
             manager = FirebaseManager(str(Path(directory) / "absent.json"))
             self.assertFalse(manager.log_event(.1, .3, 50, "CRITICAL"))
+
+    def test_evaluation_counts_tracking_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ["one.png", "two.png"]:
+                cv2.imwrite(str(root / name), np.zeros((80, 120, 3), dtype=np.uint8))
+            manifest = root / "labels.csv"
+            manifest.write_text("driver,image,label\nd1,one.png,open\nd2,two.png,closed\n")
+            report = evaluate(manifest, .18)
+            self.assertEqual(report["drivers"], 2)
+            self.assertEqual(report["tracking_coverage"], 0)
+            self.assertEqual(report["accuracy_including_untracked_as_errors"], 0)
+            self.assertEqual(report["confusion_by_label"]["closed"]["untracked"], 1)

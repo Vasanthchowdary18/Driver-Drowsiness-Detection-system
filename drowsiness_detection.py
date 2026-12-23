@@ -14,6 +14,12 @@ def calculate_ear(eye_landmarks, landmarks, width=1, height=1):
     ear = (v1 + v2) / (2.0 * h) if h else float('nan')
     return ear
 
+def mean_eye_ratio(landmarks, width, height):
+    left = calculate_ear([33, 160, 158, 133, 153, 144], landmarks, width, height)
+    right = calculate_ear([362, 385, 387, 263, 373, 380], landmarks, width, height)
+    return (left + right) / 2
+
+
 def calculate_mar(mouth_landmarks, landmarks, width=1, height=1):
     """Calculate Mouth Aspect Ratio (MAR)."""
     def dist(p1_idx, p2_idx):

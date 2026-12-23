@@ -24,6 +24,8 @@ node --test tests/signal.test.cjs
 
 The tests cover monitor timing, tracking loss, landmark geometry, edge simulation and dashboard navigation. The repository has demo images and no labeled driver evaluation set. Accuracy, missed-event rate and false alerts per hour remain unmeasured. Evaluate on labeled recordings from drivers excluded from threshold tuning before making performance claims.
 
+For a reproducible eye-state evaluation, create a CSV with columns `driver,image,label`. Use a unique path per image (relative to the CSV), a driver ID, and either `open` or `closed`. Include both classes and reserve different drivers for tuning. Run `python evaluate_eyes.py held_out.csv`. The report includes tracking coverage, closed-eye recall, and accuracy counting untracked images as errors. Event-level fatigue evaluation additionally requires labeled video.
+
 The optional model.py and train.py scripts define experimental CNN, SVM and LSTM architectures and require TensorFlow, scikit-learn and joblib. The training scaffold initializes architectures. Neither monitor consumes those weights.
 
 ## Demo image check

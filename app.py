@@ -10,7 +10,7 @@ from datetime import datetime
 import matplotlib.pyplot as plt
 
 # Local Imports
-from drowsiness_detection import calculate_ear, calculate_mar, get_head_pose
+from drowsiness_detection import mean_eye_ratio, calculate_mar, get_head_pose
 import mediapipe as mp
 from hardware_interface import HardwareInterface
 from firebase_manager import FirebaseManager
@@ -140,8 +140,7 @@ if page == "Live Monitor":
                         metric.empty()
                     continue
                 landmarks = results.multi_face_landmarks[0].landmark
-                avg_ear = (calculate_ear([33, 160, 158, 133, 153, 144], landmarks, w_img, h_img) +
-                           calculate_ear([362, 385, 387, 263, 373, 380], landmarks, w_img, h_img)) / 2.0
+                avg_ear = mean_eye_ratio(landmarks, w_img, h_img)
                 mar = calculate_mar([61, 13, 291, 14], landmarks, w_img, h_img)
                 pitch, yaw = get_head_pose(landmarks, w_img, h_img)
 
