@@ -23,3 +23,7 @@ Thumbs.db
 
 # Streamlit
 .streamlit/
+
+.vercel/
+.env*
+.vercel

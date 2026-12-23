@@ -1,5 +1,4 @@
 import numpy as np
-from sklearn.cluster import KMeans
 import random
 import time
 
@@ -52,6 +51,10 @@ class SmartCityEdgeSystem:
         self.vehicles = []
         self.alerts = []
         
+        for node in self.lens:
+            node.status = 'IDLE'
+            node.reports.clear()
+
         for data in vehicle_data:
             v = Vehicle(data['id'], data['x'], data['y'])
             v.fatigue_level = data.get('fatigue', 0.1)
@@ -102,8 +105,7 @@ class SmartCityEdgeSystem:
                     "vehicle": v.id,
                     "severity": "HIGH" if (is_swaying and is_fatigued) else "MEDIUM"
                 })
-            else:
-                target_len.status = "IDLE"
+
 
         return {
             "vehicles": [{"id": v.id, "x": v.coords[0], "y": v.coords[1], "status": v.status} for v in self.vehicles],

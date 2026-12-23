@@ -1,49 +1,28 @@
-# AI-Powered Driver Drowsiness Detection & Car Dashboard
+﻿# Driver drowsiness monitor
 
-A professional-grade real-time driver drowsiness detection system upgraded with MediaPipe Face Mesh, a Hybrid CNN-LSTM temporal model, and a Streamlit-based "Car App" Dashboard.
+The [browser monitor](https://driver-drowsiness-detection-system-azure.vercel.app) runs MediaPipe Face Mesh on the visitor's device. Start the camera and grant permission. A visual alert appears when the average eye aspect ratio stays below 0.18 for 1.5 seconds. Face loss and gaps over one second reset the timer. Stop releases the camera. The model assets load from jsDelivr.
 
-## 🚀 2026 Edition Key Features
-- **Demo Simulation Mode**: Includes high-fidelity photorealistic scenarios for Drowsiness and Yawning to demonstrate system behavior without a live subject.
-- **Neural Vision Engine (v2026)**: Ultra-responsive MediaPipe Face Mesh integration.
-- **Head Pose Intelligence**: Detects "micro-napping" and distraction through head-nodding (Pitch) analysis.
-- **Futuristic Glassmorphism Dashboard**: A premium, state-of-the-art Streamlit UI with multi-tab navigation and real-time telemetry.
-- **Multi-Stage Alert Logic**: Dynamic fatigue scoring (Mild, Moderate, Critical) with adaptive hardware triggers.
-- **Smart City V2I Simulation**: Realistic Edge Node communication simulation for autonomous infrastructure.
-- **Hybrid CNN-LSTM Model**: Temporal behavior analysis for predictive drowsiness detection.
+## Local dashboard
 
-## 🛠️ Setup Instructions
+Use Python 3.12. On Windows run these commands from the repository root.
 
-1. **Install Dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python generate_sound.py
+.\.venv\Scripts\python -m streamlit run app.py
+~~~
 
-2. **Train the Hybrid System (Optional)**:
-   ```bash
-   python train.py
-   ```
+The local monitor uses the host webcam for eye, mouth and head-pose thresholds. The sidebar controls sensitivity, sound, demo scenarios and the serial alarm port. A microcontroller can receive ALARM_ON and ALARM_OFF over USB. Firestore event logging requires a local serviceAccountKey.json. Keep that file private. Analytics and the smart-city network use simulated data.
 
-3. **Launch the Car App Dashboard**:
-   ```bash
-   streamlit run app.py
-   ```
-   *This will open the dashboard in your web browser (ideal for car head units/tablets).*
+## Validation
 
-## 📂 Project Structure
-- `app.py`: The main Streamlit Dashboard application.
-- `drowsiness_detection.py`: The core AI detection engine (MediaPipe + Logic).
-- `model.py`: Hybrid CNN-LSTM and SVM architecture definitions.
-- `hardware_interface.py`: Logic for car sensor serial communication.
-- `train.py`: Training script for temporal behavior analysis.
+~~~powershell
+node --test tests/signal.test.cjs
+.\.venv\Scripts\python -m unittest discover -s tests
+~~~
 
-## ⚙️ How it Works
-1. **Landmark Extraction**: MediaPipe Face Mesh extracts eye and mouth landmarks.
-2. **Behavioral Metrics**: The system calculates EAR (Eye Aspect Ratio) and MAR (Mouth Aspect Ratio).
-3. **Temporal Analysis**: A sliding window of 10 frames is processed to detect prolonged closure or frequent yawning.
-4. **Alert Trigger**: If fatigue thresholds are met, the system triggers:
-   - On-screen visual warnings.
-   - Audio beep alarms.
-   - Hardware signals to car sensors (if enabled).
+The tests cover monitor timing, tracking loss, landmark geometry, edge simulation and dashboard navigation. The repository has demo images and no labeled driver evaluation set. Accuracy, missed-event rate and false alerts per hour remain unmeasured. Evaluate on labeled recordings from drivers excluded from threshold tuning before making performance claims.
 
----
-*Developed for real-time car safety integration.*
+The optional model.py and train.py scripts define experimental CNN, SVM and LSTM architectures and require TensorFlow, scikit-learn and joblib. The training scaffold initializes architectures. Neither monitor consumes those weights.
+

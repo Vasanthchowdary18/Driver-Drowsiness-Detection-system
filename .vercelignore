@@ -1,0 +1,10 @@
+.venv
+.git
+*.py
+tests
+assets
+requirements.txt
+serviceAccountKey.json
+.env*
+.streamlit
+models

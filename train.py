@@ -35,7 +35,7 @@ def train_hybrid_system():
     # hybrid_model.fit(X_seq, y_seq, epochs=10, batch_size=32)
     # hybrid_model.save_weights('models/hybrid_model.h5')
     
-    print("\nHybrid training complete. Models saved in 'models/' directory.")
+    print("\nArchitecture check complete. Training requires labeled data. No weights saved.")
 
 if __name__ == "__main__":
     train_hybrid_system()

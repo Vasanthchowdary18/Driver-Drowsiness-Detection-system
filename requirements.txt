@@ -1,13 +1,9 @@
-opencv-python
-tensorflow
-numpy
+opencv-contrib-python==4.10.0.84
+numpy<2
 pygame
 matplotlib
-scikit-learn
-joblib
-mediapipe
-streamlit
+mediapipe==0.10.21
+streamlit>=1.49,<2
 pandas
 pyserial
 firebase-admin
-protobuf==3.20.3
