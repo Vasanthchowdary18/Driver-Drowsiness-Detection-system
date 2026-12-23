@@ -7,3 +7,7 @@ streamlit>=1.49,<2
 pandas
 pyserial
 firebase-admin
+jax==0.4.38
+jaxlib==0.4.38
+grpcio-status==1.62.3
+google-cloud-firestore==2.21.0

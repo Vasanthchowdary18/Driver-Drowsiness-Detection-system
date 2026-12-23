@@ -89,12 +89,12 @@ if 'hardware' not in st.session_state:
 
 if page == "Live Monitor":
     col_main, col_stats = st.columns([3, 1])
-    
+
     with col_main:
         st.subheader("Neural Vision Feed")
         stream_placeholder = st.empty()
         status_placeholder = st.empty()
-        
+
     with col_stats:
         st.write("### Telemetry")
         m_score = st.empty()
@@ -107,107 +107,115 @@ if page == "Live Monitor":
         else:
             st.info("☁️ Firebase: Local Mode")
 
-    if not demo_mode:
+    if not demo_mode and not st.toggle('Start local camera'):
+        status_placeholder.info('Start the camera to begin monitoring.')
+    elif not demo_mode:
         # Real-time processing
         cap = cv2.VideoCapture(0)
         face_mesh = mp.solutions.face_mesh.FaceMesh(refine_landmarks=True)
-        stop_btn = st.button("🛑 Terminate System", key="stop")
-        
+
+        previous_frame = None
         last_sync = 0
         try:
-            while not stop_btn:
+            while True:
                 ret, frame = cap.read()
                 if not ret:
                     status_placeholder.warning("Camera unavailable. Check camera access or enable simulation.")
                     break
-            
+
                 frame = cv2.flip(frame, 1)
                 h_img, w_img = frame.shape[:2]
                 rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 results = face_mesh.process(rgb_frame)
-            
+
                 alert_level = "NORMAL"
                 avg_ear, mar, pitch = 0.3, 0.1, 0.0
                 triggered = False
-            
+
                 if not results.multi_face_landmarks:
+                    previous_frame = None
                     status_placeholder.warning("Face unavailable. Monitoring paused.")
                     stream_placeholder.image(frame, channels="BGR")
                     for metric in (m_ear, m_mar, m_pitch):
                         metric.empty()
                     continue
-                status_placeholder.empty()
-                if results.multi_face_landmarks:
-                    for face_landmarks in results.multi_face_landmarks:
-                        landmarks = face_landmarks.landmark
-                        avg_ear = (calculate_ear([33, 160, 158, 133, 153, 144], landmarks, w_img, h_img) + 
-                                   calculate_ear([362, 385, 387, 263, 373, 380], landmarks, w_img, h_img)) / 2.0
-                        mar = calculate_mar([61, 13, 291, 14], landmarks, w_img, h_img)
-                        pitch, yaw = get_head_pose(landmarks, w_img, h_img)
-                    
-                        # Score Logic
-                        trigger_text = ""
-                        if avg_ear < ear_thr:
-                            st.session_state.score += 3
-                            trigger_text = "EYES CLOSED"
-                            triggered = True
-                        if pitch > pitch_thr:
-                            st.session_state.score += 3
-                            trigger_text = "HEAD DOWN"
-                            triggered = True
-                        if mar > yawn_thr:
-                            st.session_state.score += 1
-                            trigger_text = "YAWNING"
-                            triggered = True
-                    
-                        # Visual Feedback on Frame
-                        if trigger_text:
-                            cv2.putText(frame, f"TRIGGER: {trigger_text}", (30, 50), cv2.FONT_HERSHEY_DUPLEX, 1, (0, 0, 255), 2)
-                    
-                        if mar > yawn_thr:
-                            cv2.putText(frame, "!!! YAWNING !!!", (30, 100), cv2.FONT_HERSHEY_DUPLEX, 1.2, (0, 255, 255), 3)
-            
+                landmarks = results.multi_face_landmarks[0].landmark
+                avg_ear = (calculate_ear([33, 160, 158, 133, 153, 144], landmarks, w_img, h_img) +
+                           calculate_ear([362, 385, 387, 263, 373, 380], landmarks, w_img, h_img)) / 2.0
+                mar = calculate_mar([61, 13, 291, 14], landmarks, w_img, h_img)
+                pitch, yaw = get_head_pose(landmarks, w_img, h_img)
+
+                if not np.isfinite([avg_ear, mar, pitch]).all():
+                    previous_frame = None
+                    status_placeholder.warning("Landmarks unavailable. Monitoring paused.")
+                    continue
+                now = time.monotonic()
+                elapsed = 0 if previous_frame is None else min(now - previous_frame, 0.25)
+                previous_frame = now
+                # Score changes per second of observed tracking.
+                trigger_text = ""
+                if avg_ear < ear_thr:
+                    st.session_state.score += 18 * elapsed
+                    trigger_text = "EYES CLOSED"
+                    triggered = True
+                if pitch > pitch_thr:
+                    st.session_state.score += 18 * elapsed
+                    trigger_text = "HEAD DOWN"
+                    triggered = True
+                if mar > yawn_thr:
+                    st.session_state.score += 6 * elapsed
+                    trigger_text = "YAWNING"
+                    triggered = True
+
+                # Visual Feedback on Frame
+                if trigger_text:
+                    cv2.putText(frame, f"TRIGGER: {trigger_text}", (30, 50), cv2.FONT_HERSHEY_DUPLEX, 1, (0, 0, 255), 2)
+
+                if mar > yawn_thr:
+                    cv2.putText(frame, "!!! YAWNING !!!", (30, 100), cv2.FONT_HERSHEY_DUPLEX, 1.2, (0, 255, 255), 3)
+
                 # Global Score Recovery (if no triggers active)
                 if not triggered:
-                    st.session_state.score -= 2
-            
+                    st.session_state.score -= 12 * elapsed
+
                 # Safety Caps
                 if st.session_state.score < 0: st.session_state.score = 0
                 if st.session_state.score > 100: st.session_state.score = 100
-            
+
                 # Alert Levels (Tuned for 2026 Stability)
                 if st.session_state.score > 40: alert_level = "CRITICAL"
                 elif st.session_state.score > 25: alert_level = "MODERATE"
                 elif st.session_state.score > 10: alert_level = "MILD"
-            
+
+                status_placeholder.write(f"Alert level: {alert_level}")
                 # Hardware & Sound Trigger
                 if alert_level in ["MODERATE", "CRITICAL"]:
                     st.session_state.hardware.trigger_alarm(True)
                     if not mute_alarm and st.session_state.alarm_sound and not pygame.mixer.get_busy():
                         st.session_state.alarm_sound.play()
-                
+
                     # Throttled Firebase Sync (Every 10 seconds)
                     if time.time() - last_sync > 10:
                         st.session_state.firebase.log_event(avg_ear, mar, st.session_state.score, alert_level)
                         last_sync = time.time()
                 else:
                     st.session_state.hardware.trigger_alarm(False)
-            
+
                 # Update Feed (Stability Wrap)
                 try:
                     stream_placeholder.image(frame, channels="BGR", width="stretch")
                 except Exception as e:
                     # Silently catch MediaFileStorageError to prevent dashboard crash
-                    pass 
+                    pass
 
                 # Update Metric Placeholders
-                m_score.metric("Fatigue Score", st.session_state.score, delta="Increasing" if st.session_state.score > 10 else "Stable")
+                m_score.metric("Fatigue Score", round(st.session_state.score), delta="Increasing" if st.session_state.score > 10 else "Stable")
                 m_ear.metric("Eyes (EAR)", f"{avg_ear:.2f}")
                 m_mar.metric("Mouth (MAR)", f"{mar:.2f}")
                 m_pitch.metric("Head Pitch", f"{pitch:.1f}°")
-            
+
                 time.sleep(0.01)
-            
+
         finally:
             face_mesh.close()
             cap.release()
@@ -217,15 +225,15 @@ if page == "Live Monitor":
         st.info(f"System Running in Simulation Mode: {scenario}")
         if scenario == "Drowsy Driver":
             img_path = "assets/demo/drowsy.png"
-            avg_ear, mar, pitch, st.session_state.score = 0.12, 0.2, 18.5, 32
+            avg_ear, mar, pitch, demo_score = 0.12, 0.2, 18.5, 45
             alert_level = "CRITICAL"
         elif scenario == "Yawning Driver":
             img_path = "assets/demo/yawning.png"
-            avg_ear, mar, pitch, st.session_state.score = 0.28, 0.72, 2.0, 12
+            avg_ear, mar, pitch, demo_score = 0.28, 0.72, 2.0, 12
             alert_level = "MILD"
         else: # Active
             img_path = "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?q=80&w=1000&auto=format&fit=crop"
-            avg_ear, mar, pitch, st.session_state.score = 0.32, 0.15, -2.5, 0
+            avg_ear, mar, pitch, demo_score = 0.32, 0.15, -2.5, 0
             alert_level = "NORMAL"
 
         try:
@@ -234,12 +242,13 @@ if page == "Live Monitor":
             pass
 
         # Update Metric Placeholders in Simulation
-        m_score.metric("Fatigue Score", st.session_state.score)
+        m_score.metric("Fatigue Score", demo_score)
         m_ear.metric("Eyes (EAR)", f"{avg_ear:.2f}")
         m_mar.metric("Mouth (MAR)", f"{mar:.2f}")
         m_pitch.metric("Head Pitch", f"{pitch:.1f}°")
-        
+
         if alert_level == "CRITICAL":
+            status_placeholder.error("Critical drowsiness alert (simulation)")
             if not mute_alarm and st.session_state.alarm_sound and not pygame.mixer.get_busy():
                 st.session_state.alarm_sound.play()
         elif alert_level == "MILD":
@@ -254,7 +263,7 @@ elif page == "Analytics":
     }
     df = pd.DataFrame(data)
     st.line_chart(df.set_index('Time'))
-    
+
     col1, col2 = st.columns(2)
     with col1:
         st.write("### Alert Distribution")

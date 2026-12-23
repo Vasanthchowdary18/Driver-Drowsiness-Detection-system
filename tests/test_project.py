@@ -1,4 +1,12 @@
+import tempfile
 import unittest
+import wave
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+import numpy as np
+from generate_sound import generate_alarm
+from firebase_manager import FirebaseManager
+from hardware_interface import HardwareInterface
 from types import SimpleNamespace
 from drowsiness_detection import calculate_mar
 from edge_detection import SmartCityEdgeSystem
@@ -23,6 +31,43 @@ class ProjectTests(unittest.TestCase):
     def test_dashboard_pages(self):
         app = AppTest.from_file("app.py", default_timeout=90).run()
         self.assertFalse(app.exception)
+        app.sidebar.toggle[1].set_value(True).run()
+        for scenario in ["Drowsy Driver", "Yawning Driver", "Active Driver"]:
+            app.sidebar.selectbox[0].set_value(scenario).run()
+            self.assertFalse(app.exception, scenario)
         for page in ["Analytics", "Smart City Sim", "Settings"]:
             app.sidebar.radio[0].set_value(page).run()
             self.assertFalse(app.exception, page)
+
+    def test_missing_camera_face_and_release(self):
+        app = AppTest.from_file("app.py", default_timeout=90).run()
+        capture = MagicMock()
+        frame = np.zeros((160, 240, 3), dtype=np.uint8)
+        capture.read.side_effect = [(True, frame), (False, None)]
+        with patch("cv2.VideoCapture", return_value=capture):
+            camera = next(item for item in app.toggle if item.label == "Start local camera")
+            camera.set_value(True).run()
+        self.assertFalse(app.exception)
+        capture.release.assert_called_once()
+        self.assertEqual(app.session_state.score, 0)
+        self.assertTrue(any("Camera unavailable" in msg.value for msg in app.warning))
+
+    def test_serial_protocol(self):
+        with patch("serial.Serial") as serial_port:
+            hardware = HardwareInterface("TEST")
+            hardware.trigger_alarm(True)
+            hardware.trigger_alarm(False)
+            hardware.close()
+            port = serial_port.return_value
+            self.assertEqual([c.args[0] for c in port.write.call_args_list],
+                             [b"ALARM_ON\n", b"ALARM_OFF\n"])
+            port.close.assert_called_once()
+
+    def test_alarm_file_and_offline_logging(self):
+        with tempfile.TemporaryDirectory() as directory:
+            filename = str(Path(directory) / "alarm.wav")
+            generate_alarm(filename, duration=.1, sample_rate=8000)
+            with wave.open(filename, "rb") as alarm:
+                self.assertEqual(alarm.getnframes(), 800)
+            manager = FirebaseManager(str(Path(directory) / "absent.json"))
+            self.assertFalse(manager.log_event(.1, .3, 50, "CRITICAL"))
