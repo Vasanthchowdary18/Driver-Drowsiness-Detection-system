@@ -1,6 +1,6 @@
 # Driver drowsiness monitor
 
-The [browser monitor](https://driver-drowsiness-detection-system-azure.vercel.app) runs MediaPipe Face Mesh on the visitor's device. Start the camera and grant permission. A visual alert appears when the average eye aspect ratio stays below 0.18 for 1.5 seconds. Face loss and gaps over one second reset the timer. Stop releases the camera. The model assets load from jsDelivr.
+The [browser monitor](https://driver-drowsiness-detection-system-xi.vercel.app) runs MediaPipe Face Mesh on the visitor's device. Start the camera and grant permission. A visual alert appears when the average eye aspect ratio stays below 0.18 for 1.5 seconds. Face loss and gaps over one second reset the timer. Stop releases the camera. The model assets load from jsDelivr.
 
 ## Local dashboard
 
